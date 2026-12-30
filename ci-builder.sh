@@ -99,11 +99,11 @@ Usage: <script> <mode> <argument> [<optional-argument>]...
 <command>      := (all|all-no-push)
                   |(pull|update-gists|list|helper-help)
 <mode>         := (family|group)
-<parent-blend> := (complete)|(latest|noble|24.04|blender|drawio|gimp|inkscape|freecad)
+<parent-blend> := (complete)|(latest|resolute|26.04|blender|drawio|gimp|inkscape|freecad)
 <child-suffix> := (-chromium|-firefox)
 <blend>        := (pivotal)
-                  |(complete[-chromium|-firefox|-latest|-noble|-24.04|-blender|-drawio|-gimp|-inkscape])
-                  |(latest|noble|24.04|blender|drawio|gimp|inkscape|freecad)[-(chromium|firefox)])
+                  |(complete[-chromium|-firefox|-latest|-resolute|-26.04|-blender|-drawio|-gimp|-inkscape])
+                  |(latest|resolute|26.04|blender|drawio|gimp|inkscape|freecad)[-(chromium|firefox)])
 
 Family mode: The children are skipped if a new parent image was not actually built.
 Group mode : All images are processed independently.
@@ -318,7 +318,7 @@ main() {
                 done
                 ;;
 
-            latest | noble | 24.04 | blender | drawio | gimp | inkscape | freecad)
+            latest | resolute | 26.04 | blender | drawio | gimp | inkscape | freecad)
 
                 clear_log
                 build_family "${command}" "${subject}" $@
@@ -362,7 +362,7 @@ main() {
                 build_group "${command}" "${list[@]}"
                 ;;
 
-            complete-latest | complete-noble | complete-24.04)
+            complete-latest | complete-resolute | complete-26.04)
 
                 clear_log
                 build_group "${command}" "latest" "latest-firefox" "latest-chromium"
@@ -410,8 +410,8 @@ main() {
                 ;;
 
             latest | latest-chromium | latest-firefox | \
-                noble | noble-chromium | noble-firefox | \
-                24.04 | 24.04-chromium | 24.04-firefox | \
+                resolute | resolute-chromium | resolute-firefox | \
+                26.04 | 26.04-chromium | 26.04-firefox | \
                 drawio | drawio-chromium | drawio-firefox | \
                 gimp | gimp-chromium | gimp-firefox | \
                 inkscape | inkscape-chromium | inkscape-firefox | \
