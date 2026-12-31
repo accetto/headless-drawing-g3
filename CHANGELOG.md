@@ -6,6 +6,10 @@
 
 ***
 
+### Release 26.12.1
+
+This is a maintenance release bringing minor fixes in documentation.
+
 ### Release 26.12 (G3v10)
 
 This is the first `G3v10` release, introducing the images based on `Ubuntu 26.04 LTS (Resolute Raccoon)`.
