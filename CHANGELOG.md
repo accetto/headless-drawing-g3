@@ -6,6 +6,82 @@
 
 ***
 
+### Release 26.12 (G3v10)
+
+This is the first `G3v10` release, introducing the images based on `Ubuntu 26.04 LTS (Resolute Raccoon)`.
+
+This accumulative release includes also the changes from the non-published generation `G3v9`, which has been skipped to align the numbering with the sibling project [accetto/ubuntu-vnc-xfce-g3][accetto-github-ubuntu-vnc-xfce-g3].
+
+The previous generation `G3v8` will still be available in this repository as the branch `archived-generation-g3v8`.
+
+#### G3v10 changes
+
+The following changes belong to the generation `G3v10`:
+
+- default base of the images is now `Ubuntu 26.04 LTS (Resolute Raccoon)`
+  - there is no `snap` included
+  - `Firefox` is the latest non-snap version from the official Mozilla repository.
+  - `Chromium` is the latest non-snap version from the well-known [xtradeb][xtradeb] third-party PPA
+  - `latest` images will be doubled by the tags with the prefix `26.04` or `resolute`
+  - `Wayland` is not used and the `Xfce4` desktop still uses `X11` and `X.org` sessions
+  - `VNC` and `noVNC` are still supported
+- A problem with the `Xfce4` desktop backdrops in the `Ubuntu 26.04` has been fixed.
+
+#### G3v9 changes
+
+The non-published release `G3v9` includes the following changes.
+
+- It goes around the problem with the current `containerd` and the improved building pipeline, which has been introduced in the release `25.05 (G3v8)`. See also the [feedback-issue-603].
+
+  - Since the *Docker Desktop* option `Use containerd for pulling and storing images` has been introduced some time ago, the command `docker build --cache-from=<local-helper-image-used-as-cache>` ignores the local helper image if the option is enabled.
+  It always tries to pull the cache image from the registry instead of using the local image.
+    - This release uses the local file system for caching the helper images.
+    This option seems to perform better and it is easier to maintain than the other possible option with a local registry.
+      - The path to the local helper cache is configurable via the environment variable `HELPER_IMAGE_CACHE_PATH`.
+        - The variable is expected to be set in the file `hooks/secrets.rc`.
+        - The default local cache path value is `./.buildx-cache`.
+        - The local cache is automatically cleaned during the building.
+
+- It improves usage of the `stage_cache` layers in all Dockerfiles, avoiding possible stale cache data.
+
+- Both builder scripts `builder.sh` and `ci-builder.sh` can now take a new optional build parameter `--pull`, which is passed to the underlying [docker build][docker-build-command] command.
+
+  - Command `docker build --pull` tells Docker to check the registry for a newer version of every base image referenced by `FROM`, even if a local copy already exists.
+  - Benefits:
+    - Incorporates updated base-image patches and security fixes.
+    - Prevents builds from relying only on a possibly stale local base image.
+    - Rebuilds dependent layers when the base image changes.
+    - Does not disable the build cache or pull every dependency used by later commands.
+  - Use it in CI or security-focused rebuilds. For fully reproducible builds, pin the base image by digest instead.
+  - Note the difference in the command line syntax. For example:
+    - `./builder.sh latest build --pull`
+    - `./ci-builder.sh --pull all-no-push group latest`
+
+Other changes and improvements:
+
+- `ci-builder.sh` has got a new command `log get deploy` for extracting the beginnings of all deployments (pushes) from the log file
+  - it recognizes also pushing of builder images (when `FORCE_PUBLISHING_BUILDER_REPO=1`)
+  - Usage example: `./ci-builder.sh log get deploy`
+- `hooks/release_of` now saves an unexpected `curl` response into the file `scrap_release_of.log`, which will be cleared by the script `builder.sh` whenever the builder log is cleared. The file is always created and it can be empty if there have been no failures.
+- Mozilla has changed the `Firefox` profile root path from `${HOME}/.mozilla/firefox` to `${HOME}/.config/mozilla/firefox`. The updated script `copy_firefox_user_preferences.sh` handles both paths and uses it absolute paths to Firefox profiles.
+- Some improvements in the `stage_cache` layers in all Dockerfiles
+- Hook scripts `pre_build` and `build` ensure `BuildKit` by using `docker buildx build --load` instead of just `docker build`
+  - Remark: `BuildKit` has been enforced also before by setting the environment variable `export DOCKER_BUILDKIT=1` in the hook script `secrets.rc`.
+- Updated `TigerVNC` to version **v1.16.2**
+  - avoid using an empty VNC password (environment variable `VNC_PW`) with this version
+- Updated script `vnc_startup.rc`
+  - The `TigerVNC 1.16.2` has deprecated the folder `$HOME/.vnc` and the new path for the configuration files (`config`, `passwd`) is now `$HOME/.config/tigervnc`
+  - a new variable `VNC_CONFIG_HOME` is used for configuring the correct path for the VNC configuration files
+  - All required environment variables are validated individually one-by-one. There are listed in the array `required_vars`
+- An empty VNC password is not working any more and therefore a non-empty one is enforced. Do not set the environment variable `VNC_PW` to an empty string!
+  - Note that you can provide the password also
+    - as part of the connection string if you're using a WebBrowser and `noVNC`
+      - example: `http://localhost:36901/vnc_lite.html?password=headless`
+    - via the command line parameter `-PasswordFile` if you're using the `TigerVNCViewer`
+      - example: `vncviewer64.exe" -PasswordFile my.pass :35901`
+      - you'll need to generate the `my.pass` file using the `vncpasswd` utility
+- The standard Linux help viewer `man` has been added (at `stage_tools`).
+
 ### Release 25.06
 
 This is a maintenance release updated for `drawio-desktop` version **v27.0.9**.
@@ -21,7 +97,7 @@ You can use the menu `Arrange->Insert->Template` or the toolbar `+ -> template`.
 Updated files:
 
 - `Dockerfile.xfce.drawing`
-- `xfce-drawio/README-dockerhub.md` 
+- `xfce-drawio/README-dockerhub.md`
 
 Updated versions:
 
@@ -659,3 +735,10 @@ This is just a maintenance release.
 
 [dashboard-dockerhub]: https://github.com/accetto/dashboard/blob/master/dockerhub-dashboard.md
 <!-- [dashborad-github]: https://github.com/accetto/dashboard/blob/master/github-dashboard.md -->
+
+[feedback-issue-603]: https://github.com/docker/desktop-feedback/issues/603
+
+[docker-build-command]: https://docs.docker.com/reference/cli/docker/buildx/build/
+
+<!-- [xtradeb]: https://xtradeb.net/ -->
+[xtradeb]: https://launchpad.net/~xtradeb
