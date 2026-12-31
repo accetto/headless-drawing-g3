@@ -2,7 +2,7 @@
 
 ## Project `accetto/headless-drawing-g3`
 
-Version: G3v8
+Version: G3v10
 
 ***
 
@@ -37,7 +37,7 @@ Version: G3v8
 
 This GitHub repository contains resources and tools for building Docker images for headless working.
 
-The images are based on [Ubuntu 24.04 LTS][docker-ubuntu] and include [Xfce][xfce] desktop, [TigerVNC][tigervnc] server and [noVNC][novnc] client.
+The images are based on [Ubuntu 26.04 LTS][docker-ubuntu] and include [Xfce][xfce] desktop, [TigerVNC][tigervnc] server and [noVNC][novnc] client.
 The popular web browsers [Chromium][chromium] and [Firefox][firefox] are also included.
 
 The image family provides also selected applications for headless drawing, graphics and modelling.
@@ -58,7 +58,7 @@ Ordinary users can simply use the images available in the following repositories
 - [accetto/ubuntu-vnc-xfce-gimp-g3][accetto-docker-ubuntu-vnc-xfce-gimp-g3]
 - [accetto/ubuntu-vnc-xfce-inkscape-g3][accetto-docker-ubuntu-vnc-xfce-inkscape-g3]
 
-There is also a sibling project [accetto/ubuntu-vnc-xfce-g3][accetto-github-ubuntu-vnc-xfce-g3] containing similar images based on [Ubuntu 24.04, 22.04 and 20.04 LTS][docker-ubuntu].
+There is also a sibling project [accetto/ubuntu-vnc-xfce-g3][accetto-github-ubuntu-vnc-xfce-g3] containing similar images based on [Ubuntu 26.04, 24.04 and 22.04 LTS][docker-ubuntu].
 
 Another sibling project [accetto/headless-coding-g3][accetto-github-headless-coding-g3] contains images for headless programming.
 
@@ -106,21 +106,35 @@ The **first generation** (G1) contains the GitHub repository [accetto/ubuntu-vnc
 
 ### Project versions
 
-This file describes the **eighths version** (G3v8) of the project.
+This file describes the **tenth version** (G3v10) of the project, which brings the images based on `Ubuntu 26.04 LTS (Resolute Raccoon)` and new ways of installing the `Firefox` and `Chromium` web browsers.
 
-This version brings some changes in the building pipeline and building utilities and it also fixes the problem with the badge service.
+This accumulative version includes also the changes from the non-published version `G3v9`, which has been skipped to align the numbering with the sibling project [accetto/ubuntu-vnc-xfce-g3][accetto-github-ubuntu-vnc-xfce-g3].
+
+The `Firefox` browser is installed from the official Mozilla repository and the `Chromium` browser is installed from the well-known [xtradeb][xtradeb] third-party PPA.
+
+Please note that the project keeps evolving, so always check the [CHANGELOG][this-changelog] for the latest changes.
+
+#### Previous versions
+
+The previous versions are still available in this **GitHub** repository as the branches named as `archived-generation-g3v{d}`.
+
+The version `G3v9` was never published and it has been skipped, to align the numbering with the sibling project [accetto/ubuntu-vnc-xfce-g3][accetto-github-ubuntu-vnc-xfce-g3].
+
+The changes belonging to the non-published `G3v9` have been included into the version `G3v10`. For the description you can check the sibling project [accetto/ubuntu-vnc-xfce-g3][accetto-github-ubuntu-vnc-xfce-g3].
+
+The version `G3v8` has brought some changes in the building pipeline and building utilities and it also fixed the problem with the badge service.
 
 The service **Badgen.net**, which has been unusable for some time already, was replaced by the service [Shields.io][service-shields-io].
 
 Consequently it was necessary to update all README files of all `accetto` repositories on **Docker Hub**. Therefore there are several new functions that support this kind of scenarios.
 
-For example, now it's possible to update the `deployment gists` on the **GitHub** without re-build the images first. The updated hook script `post_push` can extract the badge values ad-hoc from the final deployment images available locally and it doesn't depend on the helper files created during the `pre_build` phase. It would use the images pulled from the **Docker Hub** as well.
+For example, now it was possible to update the `deployment gists` on the **GitHub** without re-build the images first. The updated hook script `post_push` could extract the badge values ad-hoc from the final deployment images available locally and it did not depend on the helper files created during the `pre_build` phase. It could use the images pulled from the **Docker Hub** as well.
 
-This change makes it possible to refresh the gists using the "historical" data extracted from previously published images.
+This change made it possible to refresh the gists using the "historical" data extracted from previously published images.
 
-Gist updates are also more reliable because there will be up to 3 retries if an update fails.
+Gist updates were also more reliable because there were up to 3 retries if an update failed.
 
-The new functionality is available through the updated utility `ci-builder.sh`, which has got the following new commands:
+The new functionality was available through the updated utility `ci-builder.sh`, which has got the following new commands:
 
 - `list`
 - `pull`
@@ -128,13 +142,6 @@ The new functionality is available through the updated utility `ci-builder.sh`, 
 - `helper-help`
 
 Please check the files `readme-ci-builder.md` and `readme-builder.md` for the description.
-
-However, the project keeps evolving.
-Please always check the [CHANGELOG][this-changelog] for the latest changes.
-
-#### Previous versions
-
-The previous versions are still available in this **GitHub** repository as the branches named as `archived-generation-g3v{d}`.
 
 The version `G3v7` could build final images significantly faster, because the temporary helper images were used as external caches.
 
@@ -294,6 +301,9 @@ Credit goes to all the countless people and companies, who contribute to open so
 [tigervnc]: http://tigervnc.org
 [virtualgl]: https://virtualgl.org/About/Introduction
 [xfce]: http://www.xfce.org
+
+<!-- [xtradeb]: https://xtradeb.net/ -->
+[xtradeb]: https://launchpad.net/~xtradeb
 
 [badge-github-stars]: https://img.shields.io/github/stars/accetto/headless-drawing-g3?style=flat
 
