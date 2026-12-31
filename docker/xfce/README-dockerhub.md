@@ -157,7 +157,7 @@ If you have a question or an idea and you don't want to open an issue, you can a
 <!-- [xtradeb]: https://xtradeb.net/ -->
 [xtradeb]: https://launchpad.net/~xtradeb
 
-[badge-github-release]: https://img.shields.io/github/v/release/accetto/ubuntu-vnc-xfce-g3
+[badge-github-release]: https://img.shields.io/github/v/release/accetto/headless-drawing-g3
 
 [badge-docker-pulls]: https://img.shields.io/docker/pulls/accetto/ubuntu-vnc-xfce-opengl-g3
 
