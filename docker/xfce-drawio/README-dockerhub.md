@@ -13,7 +13,7 @@
 
 This Docker Hub repository contains Docker images for headless working with the free open-source diagramming application [drawio-desktop][drawio-desktop].
 
-The images are based on [Ubuntu 24.04 LTS (Noble Numbat)][docker-ubuntu] and include [Xfce][xfce] desktop, [TigerVNC][tigervnc] server and [noVNC][novnc] client.
+The images are based on [Ubuntu 26.04 LTS (Resolute Raccoon)][docker-ubuntu] and include [Xfce][xfce] desktop, [TigerVNC][tigervnc] server and [noVNC][novnc] client.
 The popular web browsers [Chromium][chromium] and [Firefox][firefox] are also included.
 
 This [User guide][this-user-guide] describes the images and how to use them.
@@ -72,8 +72,9 @@ The main features and components of the images in the default configuration are:
 - current version of [tini][tini] as the entry-point initial process (PID 1)
 - support for overriding environment variables, VNC parameters, user and group (see [User guide][this-user-guide-using-containers])
 - support of **version sticker** (see [User guide][this-user-guide-version-sticker])
-- current version of [Chromium Browser][chromium] open-source web browser (from the `Ubuntu 18.04 LTS` distribution)
-- current non-snap [Firefox][firefox] version from the Mozilla Team PPA and also the additional **Firefox plus** feature (see [User guide][this-user-guide-firefox-plus])
+- current version of [Chromium Browser][chromium] open-source web browser (from the well-known [xtradeb][xtradeb] third-party PPA)
+- [Firefox][firefox] web browser, current non-snap version from the official Mozilla repository
+- additional **Firefox plus** feature (see [User guide][this-user-guide-firefox-plus])
 - free open-source diagramming application [drawio-desktop][drawio-desktop] from the authors of [diagrams.net][diagrams-net]
 
 The following **TCP** ports are exposed by default:
@@ -85,14 +86,14 @@ The following **TCP** ports are exposed by default:
 
 ### Remarks
 
-The images contain the current Chromium Browser from the `Ubuntu 18.04 LTS` distribution.
-This is because the versions for `Ubuntu 24.04 LTS` depend on `snap`, which is currently not supported in Docker containers.
+The images contain the current [Chromium Browser][chromium] from the well-known [xtradeb][xtradeb] third-party PPA.
+This is because the versions from `Ubuntu 26.04 LTS` depend on `snap`, which is currently not supported in Docker containers.
 
 The [Chromium Browser][chromium] in these images runs in the `--no-sandbox` mode.
 You should be aware of the implications.
 
-The [Firefox][firefox] browser included in the images is the current non-snap version from the Mozilla Team PPA.
-It's because the `Ubuntu 24.04 LTS` distribution contains only the `snap` version and the `snap` is currently not supported in Docker containers.
+The [Firefox][firefox] browser included in the images is the current non-snap version from the official Mozilla repository.
+It's because the `Ubuntu 26.04 LTS` distribution contains only the `snap` version and the `snap` is currently not supported in Docker containers.
 
 This is the **third generation** (G3) of my headless images.
 The **second generation** (G2) contains the GitHub repository [accetto/xubuntu-vnc-novnc][accetto-github-xubuntu-vnc-novnc].
@@ -152,6 +153,9 @@ If you have a question or an idea and you don't want to open an issue, you can a
 [tigervnc]: http://tigervnc.org
 [tini]: https://github.com/krallin/tini
 [xfce]: http://www.xfce.org
+
+<!-- [xtradeb]: https://xtradeb.net/ -->
+[xtradeb]: https://launchpad.net/~xtradeb
 
 [badge-github-release]: https://img.shields.io/github/v/release/accetto/headless-drawing-g3
 

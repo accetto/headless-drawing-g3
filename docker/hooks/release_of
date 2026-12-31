@@ -2,27 +2,19 @@
 
 main() {
     local result=""
-    local version=""
     local response=""
-    local truncateMax=1000
+    local subject=${1:?'Subject must be provided as the first parameter!'}
 
-    case "$1" in
+    ### Warning! The log name must be synchronized with the 'builder.sh' script!
+    local curl_output="scrap_release_of.log"
 
-        chromium-1804 )
-            # result=$(wget -qO- \
-            # result=$(curl -sLN \
-            #     http://archive.ubuntu.com/ubuntu/pool/universe/c/chromium-browser/ \
-            #     | grep -Po -m1 '(?<=href=")[^_]*_([0-9.]+-0ubuntu\d+\.18\.04\.[^_"]*)_[^"]*' \
-            #     | cut -d _ -f 2 \
-            # )
-            response=$(curl -sLN http://archive.ubuntu.com/ubuntu/pool/universe/c/chromium-browser/)
-            if [[ -n "${response}" ]] ; then
-                result=$(echo "${response}" \
-                    | grep -Po -m1 '(?<=href=")[^_]*_([0-9.]+-0ubuntu\d+\.18\.04\.[^_"]*)_[^"]*' \
-                    | cut -d _ -f 2 \
-                )
-            fi
-            ;;
+    # ensure the log file exists
+    echo -e "\n==> EXECUTING @$(date -u +'%Y-%m-%d_%H-%M-%S'): ${0} $@\n" > "${curl_output}"
+
+    ### hardcoded settings
+    local FREECAD_DISTRO="x86_64"
+
+    case "${subject}" in
 
         drawio )
             # result=$(wget -qO- \
@@ -66,7 +58,8 @@ main() {
             # )
             response=$(curl -sL https://www.freecad.org/downloads.php)
             if [[ -n "${response}" ]] ; then
-                result=$(echo "${response}" | grep -m1 -Po 'href="[^"]+\.AppImage' | grep -Po 'FreeCAD_.*')
+                # example: FreeCAD_26.3-Linux-x86_64.AppImage
+                result=$(echo "${response}" | grep -Po 'href="[^"]+\.AppImage' | grep -Po "FreeCAD_.*${FREECAD_DISTRO}.*")
             fi
             ;;
 
@@ -86,7 +79,7 @@ main() {
             ;;
 
         * )
-            echo "Exiting '${0}' with code '1' because of unknown key '${1}'"
+            echo "Exiting '${0}' with code '1' because of unknown subject '${1}'"
             return 1
             ;;
 
@@ -96,10 +89,11 @@ main() {
 
         echo "${result}"
     else
-        echo "ERROR: Exiting '${0}' with code '1' because unable to get version of '$1'"
-        echo "ERROR: Unexpected HTTPS response (truncated to $truncateMax):"
-        ### don't use quotes here
-        echo ${response:0:truncateMax}
+        ### log the unexpected 'curl' response into the log file
+        echo -e "\n${response}\n" >> "${curl_output}"
+
+        echo "ERROR: Exiting '${0}' with code '1' because unable to get version of '${subject}'"
+        echo "ERROR: Unexpected CURL response (see the file '${curl_output}')"
         return 1
     fi
 }

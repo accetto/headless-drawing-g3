@@ -1,5 +1,5 @@
 ARG BASEIMAGE=ubuntu
-ARG BASETAG=24.04
+ARG BASETAG=26.04
 
 ARG ARG_MERGE_STAGE_VNC_BASE=stage_vnc
 ARG ARG_MERGE_STAGE_MESA_BASE=merge_stage_vnc
@@ -24,15 +24,17 @@ FROM ${BASEIMAGE}:${BASETAG} AS stage_cache
 ### refresh the 'apt' cache
 RUN rm -f /etc/apt/apt.conf.d/docker-clean ; \
     echo 'Binary::apt::APT::Keep-Downloaded-Packages "true" ;' > /etc/apt/apt.conf.d/keep-cache
-RUN apt-get update
 
 ### embed the local '.g3-cache' from the build context
 ### note that the bound cache '/tmp/cache2' is ephemeral and all written data will be discarded automatically
 ### therefore copy its content into the another permanent cache '/tmp/g3-cache'
+### do not fail on empty folder and do not skip empty files
 RUN \
     --mount=type=bind,target=/tmp/cache2 \
     mkdir -p /tmp/g3-cache \
-    && if [ -d /tmp/cache2/.g3-cache/ ] ; then cp -r /tmp/cache2/.g3-cache/* /tmp/g3-cache/ ; fi
+    && if [ -d /tmp/cache2/.g3-cache ]; then \
+        cp -a /tmp/cache2/.g3-cache/. /tmp/g3-cache/; \
+    fi
 
 
 ####################
@@ -44,7 +46,8 @@ FROM ${BASEIMAGE}:${BASETAG} AS stage_essentials
 RUN \
     --mount=type=cache,from=stage_cache,sharing=locked,source=/var/cache/apt,target=/var/cache/apt \
     --mount=type=cache,from=stage_cache,sharing=locked,source=/var/lib/apt,target=/var/lib/apt \
-    DEBIAN_FRONTEND=noninteractive apt-get install -y \
+    apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y \
         gettext-base \
         gir1.2-rsvg-2.0 \
         gpg \
@@ -54,7 +57,7 @@ RUN \
         sudo \
         tini \
         wget
-
+        
 
 #################
 ### stage_xserver
@@ -70,7 +73,8 @@ ENV \
 RUN \
     --mount=type=cache,from=stage_cache,sharing=locked,source=/var/cache/apt,target=/var/cache/apt \
     --mount=type=cache,from=stage_cache,sharing=locked,source=/var/lib/apt,target=/var/lib/apt \
-    DEBIAN_FRONTEND=noninteractive apt-get install -y "${ARG_APT_NO_RECOMMENDS:+--no-install-recommends}" \
+    apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y "${ARG_APT_NO_RECOMMENDS:+--no-install-recommends}" \
         dbus-x11 \
         xauth \
         xinit \
@@ -93,7 +97,8 @@ ENV FEATURES_BUILD_SLIM_XFCE="${ARG_APT_NO_RECOMMENDS:+1}"
 RUN \
     --mount=type=cache,from=stage_cache,sharing=locked,source=/var/cache/apt,target=/var/cache/apt \
     --mount=type=cache,from=stage_cache,sharing=locked,source=/var/lib/apt,target=/var/lib/apt \
-    DEBIAN_FRONTEND=noninteractive apt-get install -y "${ARG_APT_NO_RECOMMENDS:+--no-install-recommends}" \
+    apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y "${ARG_APT_NO_RECOMMENDS:+--no-install-recommends}" \
         xfce4 \
         xfce4-terminal \
         elementary-xfce-icon-theme
@@ -116,7 +121,9 @@ ENV \
 RUN \
     --mount=type=cache,from=stage_cache,sharing=locked,source=/var/cache/apt,target=/var/cache/apt \
     --mount=type=cache,from=stage_cache,sharing=locked,source=/var/lib/apt,target=/var/lib/apt \
-    DEBIAN_FRONTEND=noninteractive apt-get install -y "${ARG_APT_NO_RECOMMENDS:+--no-install-recommends}" \
+    apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y "${ARG_APT_NO_RECOMMENDS:+--no-install-recommends}" \
+        man \
         mousepad \
         python3 \
         systemctl \
@@ -186,7 +193,8 @@ RUN \
     --mount=type=cache,from=stage_cache,sharing=locked,source=/var/cache/apt,target=/var/cache/apt \
     --mount=type=cache,from=stage_cache,sharing=locked,source=/var/lib/apt,target=/var/lib/apt \
     --mount=type=cache,from=stage_cache,sharing=locked,source=/tmp/g3-cache/,target=/tmp/g3-cache/ \
-    DEBIAN_FRONTEND=noninteractive apt-get install -y "${ARG_APT_NO_RECOMMENDS:+--no-install-recommends}" \
+    apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y "${ARG_APT_NO_RECOMMENDS:+--no-install-recommends}" \
         python3-numpy \
     &&  mkdir -p "${NOVNC_HOME}"/utils/websockify \
     &&  NOVNC_VERSION="${ARG_NOVNC_VERSION}" \
@@ -235,18 +243,57 @@ ARG ARG_HEADLESS_USER_NAME
 ARG ARG_HEADLESS_USER_GROUP_ID
 ARG ARG_HEADLESS_USER_GROUP_NAME
 ARG ARG_HOME
+ARG ARG_VNC_CONFIG_HOME
 
 ENV \
     HEADLESS_USER_ID="${ARG_HEADLESS_USER_ID}" \
     HEADLESS_USER_NAME="${ARG_HEADLESS_USER_NAME}" \
     HEADLESS_USER_GROUP_ID="${ARG_HEADLESS_USER_GROUP_ID}" \
     HEADLESS_USER_GROUP_NAME="${ARG_HEADLESS_USER_GROUP_NAME}" \
-    HOME="${ARG_HOME:-/home/${ARG_HEADLESS_USER_NAME}}"
+    HOME="${ARG_HOME:-/home/${ARG_HEADLESS_USER_NAME}}" \
+    VNC_CONFIG_HOME="${ARG_VNC_CONFIG_HOME:-/home/${ARG_HEADLESS_USER_NAME}/.config/tigervnc}"
 
 WORKDIR "${HOME}"
 
 ### add '.bashrc' and similar resources
 COPY ./src/home "${HOME}"/
+
+### fix the backdrops bug
+RUN \
+    ln -s /usr/share/backgrounds/xfce/ /usr/share/xfce4/backdrops \
+    && mkdir -p ${HOME}/.config/xfce4/xfconf/xfce-perchannel-xml \
+    && cat > ${HOME}/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml << 'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+
+<channel name="xfce4-desktop" version="1.0">
+  <property name="backdrop" type="empty">
+    <property name="screen0" type="empty">
+      <property name="monitorVNC-0" type="empty">
+        <property name="workspace0" type="empty">
+          <property name="color-style" type="int" value="0"/>
+          <property name="image-style" type="int" value="5"/>
+          <property name="last-image" type="string" value="/usr/share/backgrounds/xfce/xfce-flower.svg"/>
+        </property>
+        <property name="workspace1" type="empty">
+          <property name="color-style" type="int" value="0"/>
+          <property name="image-style" type="int" value="5"/>
+          <property name="last-image" type="string" value="/usr/share/backgrounds/xfce/xfce-flower.svg"/>
+        </property>
+        <property name="workspace2" type="empty">
+          <property name="color-style" type="int" value="0"/>
+          <property name="image-style" type="int" value="5"/>
+          <property name="last-image" type="string" value="/usr/share/backgrounds/xfce/xfce-flower.svg"/>
+        </property>
+        <property name="workspace3" type="empty">
+          <property name="color-style" type="int" value="0"/>
+          <property name="image-style" type="int" value="5"/>
+          <property name="last-image" type="string" value="/usr/share/backgrounds/xfce/xfce-flower.svg"/>
+        </property>
+      </property>
+    </property>
+  </property>
+</channel>
+EOF
 
 
 ##############
@@ -263,7 +310,8 @@ ENV \
 RUN \
     --mount=type=cache,from=stage_cache,sharing=locked,source=/var/cache/apt,target=/var/cache/apt \
     --mount=type=cache,from=stage_cache,sharing=locked,source=/var/lib/apt,target=/var/lib/apt \
-    DEBIAN_FRONTEND=noninteractive apt-get install -y "${ARG_APT_NO_RECOMMENDS:+--no-install-recommends}" \
+    apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y "${ARG_APT_NO_RECOMMENDS:+--no-install-recommends}" \
         mesa-utils \
         mesa-utils-extra \
         glmark2
@@ -316,8 +364,6 @@ FROM ${ARG_MERGE_STAGE_MESA_BASE} AS merge_stage_mesa
 
 FROM merge_stage_mesa AS stage_chromium
 ARG ARG_APT_NO_RECOMMENDS
-ARG ARG_CHROMIUM_DISTRO
-ARG ARG_CHROMIUM_VERSION
 
 ENV \
     FEATURES_BUILD_SLIM_CHROMIUM="${ARG_APT_NO_RECOMMENDS:+1}" \
@@ -327,38 +373,63 @@ RUN \
     --mount=type=cache,from=stage_cache,sharing=locked,source=/var/cache/apt,target=/var/cache/apt \
     --mount=type=cache,from=stage_cache,sharing=locked,source=/var/lib/apt,target=/var/lib/apt \
     --mount=type=cache,from=stage_cache,sharing=locked,source=/tmp/g3-cache/,target=/tmp/g3-cache/ \
-    CHROMIUM_VERSION="${ARG_CHROMIUM_VERSION}" \
-    CHROMIUM_DISTRO="${ARG_CHROMIUM_DISTRO}" \
-    &&  if [ ! -s /tmp/g3-cache/chromium/chromium-browser_"${CHROMIUM_VERSION}"_"${CHROMIUM_DISTRO}".deb ] ; then \
-            wget --show-progress --progress=bar:force:noscroll \
-                -q http://archive.ubuntu.com/ubuntu/pool/universe/c/chromium-browser/chromium-browser_"${CHROMIUM_VERSION}"_"${CHROMIUM_DISTRO}".deb \
-                -P /tmp/g3-cache/chromium ; \
-        fi \
-    &&  if [ ! -s /tmp/g3-cache/chromium/chromium-codecs-ffmpeg_"${CHROMIUM_VERSION}"_"${CHROMIUM_DISTRO}".deb ] ; then \
-            wget --show-progress --progress=bar:force:noscroll \
-                -q http://archive.ubuntu.com/ubuntu/pool/universe/c/chromium-browser/chromium-codecs-ffmpeg_"${CHROMIUM_VERSION}"_"${CHROMIUM_DISTRO}".deb \
-                -P /tmp/g3-cache/chromium ; \
-        fi \
-    &&  if [ ! -s /tmp/g3-cache/chromium/chromium-browser-l10n_"${CHROMIUM_VERSION}"_all.deb ] ; then \
-            wget --show-progress --progress=bar:force:noscroll \
-                -q http://archive.ubuntu.com/ubuntu/pool/universe/c/chromium-browser/chromium-browser-l10n_"${CHROMIUM_VERSION}"_all.deb \
-                -P /tmp/g3-cache/chromium ; \
-        fi \
-    &&  DEBIAN_FRONTEND=noninteractive apt-get install -y "${ARG_APT_NO_RECOMMENDS:+--no-install-recommends}" \
-        /tmp/g3-cache/chromium/chromium-codecs-ffmpeg_"${CHROMIUM_VERSION}"_"${CHROMIUM_DISTRO}".deb \
-        /tmp/g3-cache/chromium/chromium-browser_"${CHROMIUM_VERSION}"_"${CHROMIUM_DISTRO}".deb \
-        /tmp/g3-cache/chromium/chromium-browser-l10n_"${CHROMIUM_VERSION}"_all.deb \
-    &&  apt-mark hold chromium-browser
+    DEBIAN_FRONTEND=noninteractive apt-get update \
+    && apt-get install -y "${ARG_APT_NO_RECOMMENDS:+--no-install-recommends}" gnupg ca-certificates curl \
+    && rm -rf /var/lib/apt/lists/*
 
+# Fetch the key via HTTPS instead of the HKPS keyserver
+RUN curl -fsSL "https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x5301FA4FD93244FBC6F6149982BB6851C64F6880" \
+     | gpg --dearmor -o /usr/share/keyrings/xtradeb-apps.gpg
+
+# Add the PPA source
+RUN . /etc/os-release \
+ && printf '%s\n' \
+      'Types: deb' \
+      'URIs: https://ppa.launchpadcontent.net/xtradeb/apps/ubuntu/' \
+      "Suites: ${VERSION_CODENAME}" \
+      'Components: main' \
+      'Signed-By: /usr/share/keyrings/xtradeb-apps.gpg' \
+      > /etc/apt/sources.list.d/xtradeb-apps.sources
+
+# Pin the snap shim
+RUN printf '%s\n' \
+      'Package: chromium-browser' \
+      'Pin: version 2:1snap*' \
+      'Pin-Priority: -1' \
+      '' \
+      'Package: chromium' \
+      'Pin: release o=LP-PPA-xtradeb-apps' \
+      'Pin-Priority: 700' \
+      > /etc/apt/preferences.d/chromium-real-deb
+
+# Update, purge snap shim, install real chromium
+RUN \
+    --mount=type=cache,from=stage_cache,sharing=locked,source=/var/cache/apt,target=/var/cache/apt \
+    --mount=type=cache,from=stage_cache,sharing=locked,source=/var/lib/apt,target=/var/lib/apt \
+    --mount=type=cache,from=stage_cache,sharing=locked,source=/tmp/g3-cache/,target=/tmp/g3-cache/ \
+    DEBIAN_FRONTEND=noninteractive apt-get update \
+    && apt-get purge -y --auto-remove chromium-browser chromium-snap || true \
+    && apt-get install -y "${ARG_APT_NO_RECOMMENDS:+--no-install-recommends}" chromium \
+    && apt-get clean && rm -rf /var/lib/apt/lists/*
+
+# Verify chromium binary exists
+RUN test -x /usr/bin/chromium \
+    || { echo "ERROR: chromium binary not found at /usr/bin/chromium"; exit 1; }
+
+# Create wrapper
+RUN printf '%s\n' '#!/usr/bin/env bash' 'exec /usr/bin/chromium "$@"' \
+    > /usr/local/bin/chromium-browser \
+    && chmod +x /usr/local/bin/chromium-browser
+
+# Chromium desktop launcher
 COPY ./xfce-chromium/src/home/Desktop "${HOME}"/Desktop/
 COPY ./xfce-chromium/src/home/readme*.md "${HOME}"/
 
 ### Chromium browser requires some presets
-### Note that 'no-sandbox' flag is required, but intended for development only
-RUN \
-    echo \
-    "CHROMIUM_FLAGS='--no-sandbox --disable-gpu --user-data-dir --window-size=${VNC_RESOLUTION%x*},${VNC_RESOLUTION#*x} --window-position=0,0'" \
-    > "${HOME}"/.chromium-browser.init
+RUN printf '%s\n' \
+      '# Default Chromium flags for containerized use' \
+      'export CHROMIUM_FLAGS="--no-sandbox --disable-gpu"' \
+      > /etc/chromium.d/default-flags
 
 
 #################
@@ -372,27 +443,32 @@ ENV \
     FEATURES_BUILD_SLIM_FIREFOX="${ARG_APT_NO_RECOMMENDS:+1}" \
     FEATURES_FIREFOX=1
 
+RUN DEBIAN_FRONTEND=noninteractive install -d -m 0755 /etc/apt/keyrings \
+    && install -d -m 0700 /home/headless/.gnupg \
+    &&  wget -q https://packages.mozilla.org/apt/repo-signing-key.gpg -O- | tee /etc/apt/keyrings/packages.mozilla.org.asc \
+    && gpg -n -q --import --import-options import-show /etc/apt/keyrings/packages.mozilla.org.asc | awk \
+'/pub/{ getline; gsub(/^ +| +$/,""); \
+if ($0 == "35BAA0B33E9EB396F59CA838C0BA5CE6DC6315A3") {print "\nThe key fingerprint matches ("$0").\n"; exit 0;} \
+else {print "\nERROR: Verification failed: the fingerprint ("$0") does not match the expected one.\n"; exit 1;} }'
+
+RUN DEBIAN_FRONTEND=noninteractive echo \
+"Types: deb\n\
+URIs: https://packages.mozilla.org/apt\n\
+Suites: mozilla\n\
+Components: main\n\
+Signed-By: /etc/apt/keyrings/packages.mozilla.org.asc" \
+| tee -a /etc/apt/sources.list.d/mozilla.sources
+
+RUN DEBIAN_FRONTEND=noninteractive echo \
+"Package: firefox\n\
+Pin: release o=Ubuntu\n\
+Pin-Priority: -1" \
+| tee /etc/apt/preferences.d/mozilla
+
 RUN \
     --mount=type=cache,from=stage_cache,sharing=locked,source=/var/cache/apt,target=/var/cache/apt \
     --mount=type=cache,from=stage_cache,sharing=locked,source=/var/lib/apt,target=/var/lib/apt \
-    KEY_SERVER_URL="keyserver.ubuntu.com" \
-    FIREFOX_PPA_FINGERPRINT="0x0AB215679C571D1C8325275B9BDB3D89CE49EC21" \
-    FIREFOX_PPA_GPG_KEY="mozillateam-ubuntu-ppa.gpg" \
-    && gpg --status-fd 1 --keyserver "${KEY_SERVER_URL}" --recv-keys "${FIREFOX_PPA_FINGERPRINT}" \
-    && gpg --export "${FIREFOX_PPA_FINGERPRINT}" > "${FIREFOX_PPA_GPG_KEY}" \
-    && sudo install -o root -g root -m 644 "${FIREFOX_PPA_GPG_KEY}" /etc/apt/trusted.gpg.d/ \
-    && gpg --batch --yes --delete-keys "${FIREFOX_PPA_FINGERPRINT}" \
-    && rm "${FIREFOX_PPA_GPG_KEY}" \
-    && echo \
-"deb https://ppa.launchpadcontent.net/mozillateam/ppa/ubuntu jammy main\
-\n# deb-src https://ppa.launchpadcontent.net/mozillateam/ppa/ubuntu jammy main\n" \
-    >> /etc/apt/sources.list \
-    && echo \
-"Package: firefox*\n\
-Pin: release o=LP-PPA-mozillateam\n\
-Pin-Priority: 501" \
-    > /etc/apt/preferences.d/mozilla-firefox \
-    && apt-get update \
+    apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y "${ARG_APT_NO_RECOMMENDS:+--no-install-recommends}" \
         firefox
 
@@ -444,7 +520,8 @@ ENV \
 RUN \
     --mount=type=cache,target=/var/cache/apt,from=stage_cache,source=/var/cache/apt \
     --mount=type=cache,target=/var/lib/apt,from=stage_cache,source=/var/lib/apt \
-    DEBIAN_FRONTEND=noninteractive apt-get install -y "${ARG_APT_NO_RECOMMENDS:+--no-install-recommends}" \
+    apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get install -y "${ARG_APT_NO_RECOMMENDS:+--no-install-recommends}" \
         libpci3 \
         libxss1 \
         libxtst6

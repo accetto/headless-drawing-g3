@@ -12,6 +12,15 @@ deployment_push() {
     local keeper_repo_tag="${_deploy_builder_tags[0]}"
     local -i exit_code=0
 
+    ### if you experience broken pushes, then these variables could help
+    ### initialize them, for example, in the 'secrets.rc' file
+    ### export DOCKER_CLIENT_TIMEOUT=300
+    ### export COMPOSE_HTTP_CLIENT_TIMEOUT=300
+    
+    ### just for tracing
+    # echo "TRACE: DOCKER_CLIENT_TIMEOUT=${DOCKER_CLIENT_TIMEOUT}"
+    # echo "TRACE: COMPOSE_HTTP_CLIENT_TIMEOUT=${COMPOSE_HTTP_CLIENT_TIMEOUT}"
+
     if [[ -n "${repo}" && "${repo}" != "${_prohibited_repo_name}" ]] ; then
 
         ### push all target tags into the deployment repository
@@ -53,14 +62,14 @@ main() {
         return 0
     fi
 
-      ### Docker Hub log-in
+    ### Docker Hub log-in
     if [[ -n "${DOCKERHUB_USERNAME}" && -n "${DOCKERHUB_PASSWORD}" ]] ; then
 
         echo "Logging-in on Docker Hub"
         echo "${DOCKERHUB_PASSWORD}" | docker login -u "${DOCKERHUB_USERNAME}" --password-stdin
 
         if [[ ! $? ]] ; then
-
+            
             echo "Docker Hub login failed"
             return 1
         fi

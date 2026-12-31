@@ -50,10 +50,24 @@ show_error() {
     echo -e "\nERROR in ${0}: ${@:-(unknown)}\n"
 }
 
+show_log_deploy() {
+
+    echo -e "\n--> Log deploy:\n"
+    grep -iPn "${_regex_log_deploy}" "${_ci_builder_log}"
+    echo
+}
+
 show_log_digest() {
 
     echo -e "\n--> Log digest:\n"
     grep -Po "${_regex_log_digest}" "${_ci_builder_log}" | sort -u
+    echo
+}
+
+show_log_errors() {
+
+    echo -e "\n--> Building errors and warnings:\n"
+    grep -iPn "${_regex_log_errors}" "${_ci_builder_log}"
     echo
 }
 
@@ -68,13 +82,6 @@ show_log_timing() {
 
     echo -e "\n--> Building timing:\n"
     grep -P "${_regex_log_timing}" "${_ci_builder_log}"
-    echo
-}
-
-show_log_errors() {
-
-    echo -e "\n--> Building errors and warnings:\n"
-    grep -iPn "${_regex_log_errors}" "${_ci_builder_log}"
     echo
 }
 
@@ -93,23 +100,25 @@ Usage: <script> <mode> <argument> [<optional-argument>]...
 
     ${0} [<options>] <command> group <blend> [<blend>]...
     ${0} [<options>] <command> family <parent-blend> [<child-suffix>]...
-    ${0} [--log-all] log get (digest|stickers|timing|errors)
+    ${0} [--log-all] log get (digest|stickers|timing|errors|deploy)
 
-<options>      := (--log-all|--no-cache) 
+<options>      := (--log-all|--no-cache|--pull) 
 <command>      := (all|all-no-push)
                   |(pull|update-gists|list|helper-help)
-<mode>         := (family|group)
-<parent-blend> := (complete)|(latest|noble|24.04|blender|drawio|gimp|inkscape|freecad)
-<child-suffix> := (-chromium|-firefox)
-<blend>        := (pivotal)
-                  |(complete[-chromium|-firefox|-latest|-noble|-24.04|-blender|-drawio|-gimp|-inkscape])
-                  |(latest|noble|24.04|blender|drawio|gimp|inkscape|freecad)[-(chromium|firefox)])
+<mode>         := (group|family)
+<blend>        := pivotal
+                  |(complete[-chromium|-firefox|-latest|-resolute|-26.04|-blender|-drawio|-gimp|-inkscape])
+                  |(latest|resolute|26.04|blender|drawio|gimp|inkscape|freecad)[-(chromium|firefox)])
+                  |(any)
+<parent-blend> := (complete)|(latest|resolute|26.04|blender|drawio|gimp|inkscape|freecad[-chromium|-firefox])
+<child-suffix> := depends on context, e.g. '-ver1|-ver2' (currently none supported)
 
-Family mode: The children are skipped if a new parent image was not actually built.
 Group mode : All images are processed independently.
+Family mode: The children are skipped if a new parent image was not actually built.
+Remark: Currently are both modes equivalent, because there are no child suffixes supported.
 
 Note that the 'pivotal|complete|complete-chromium|complete-firefox' groups do not include
-the 'blender' and 'freecad' images because of the size and upload time.
+the 'blender' and the 'freecad' images because of their sizes and upload time.
 
 The command and the blend are passed to the builder script.
 The result "<parent-blend><child-suffix>" must be a blend supported by the builder script.
@@ -153,6 +162,7 @@ build_single_image() {
     local blend="${2?Expected blend}"
     local option_nocache="${3}"
     local -i exit_code=0
+    local option_pull="${4}"
 
     if [[ "${command}" == "pull" ]]; then
 
@@ -174,7 +184,7 @@ build_single_image() {
         echo -e "${_log_mark} Building image '${_builder_project}:${blend}'"
 
         ### call builder script
-        ./"${_builder_script}" "${blend}" "${command}" "${option_nocache}"
+        ./"${_builder_script}" "${blend}" "${command}" "${option_nocache}" "${option_pull}"
         exit_code=$?
         if [[ ${exit_code} -ne 0 ]]; then die "Script '${_builder_script}' failed with code ${exit_code}." ${exit_code}; fi
 
@@ -211,7 +221,7 @@ build_family() {
     if [[ $# -ge 2 ]]; then shift 2; fi
 
     ### note that the option '--no-cache' is passed in by the parent image
-    build_single_image "${command}" "${parent}" "${_option_nocache}"
+    build_single_image "${command}" "${parent}" "${_option_nocache}" "${_option_build_pull}"
 
     ### if the parent probe succeeded then probe the children
     if [[ $(tail "${_builder_log}" | grep -cE "==> (Published|Built) '${parent}'") -eq 1 ]]; then
@@ -231,7 +241,7 @@ build_group() {
     for blend in $@; do
 
         # note that the option '--no-cache' is passed in by each image
-        build_single_image "${command}" ${blend} "${_option_nocache}"
+        build_single_image "${command}" ${blend} "${_option_nocache}" "${_option_build_pull}"
     done
 }
 
@@ -250,6 +260,7 @@ main() {
 
         --no-cache) _option_nocache="${1}" ;;
         --log-all) _option_logall="${1}" ;;
+        --pull) _option_build_pull="${1}" ;;
 
         *)
             execute_smart show_error "Unknown option '${1}'"
@@ -285,10 +296,11 @@ main() {
 
             case "${subject}" in
 
+            deploy) execute_smart show_log_deploy ;;
             digest) execute_smart show_log_digest ;;
+            errors) execute_smart show_log_errors ;;
             stickers) execute_smart show_log_stickers ;;
             timing) execute_smart show_log_timing ;;
-            errors) execute_smart show_log_errors ;;
             *)
                 execute_smart show_error "Unknown 'log get' command argument '${subject}'"
                 ;;
@@ -304,32 +316,6 @@ main() {
 
     all-no-push | all | pull | update-gists | list | helper-help)
         case "${mode}" in
-
-        family)
-            case "${subject}" in
-
-            complete)
-
-                clear_log
-
-                for p in "${pivotal_blends[@]}"; do
-
-                    build_family "${command}" "${p}" "-firefox" "-chromium"
-                done
-                ;;
-
-            latest | noble | 24.04 | blender | drawio | gimp | inkscape | freecad)
-
-                clear_log
-                build_family "${command}" "${subject}" $@
-                ;;
-
-            *)
-                execute_smart show_error "Unknown parent blend '${subject}'"
-                ;;
-
-            esac
-            ;;
 
         group)
             case "${subject}" in
@@ -362,7 +348,7 @@ main() {
                 build_group "${command}" "${list[@]}"
                 ;;
 
-            complete-latest | complete-noble | complete-24.04)
+            complete-latest | complete-resolute | complete-26.04)
 
                 clear_log
                 build_group "${command}" "latest" "latest-firefox" "latest-chromium"
@@ -410,8 +396,8 @@ main() {
                 ;;
 
             latest | latest-chromium | latest-firefox | \
-                noble | noble-chromium | noble-firefox | \
-                24.04 | 24.04-chromium | 24.04-firefox | \
+                resolute | resolute-chromium | resolute-firefox | \
+                26.04 | 26.04-chromium | 26.04-firefox | \
                 drawio | drawio-chromium | drawio-firefox | \
                 gimp | gimp-chromium | gimp-firefox | \
                 inkscape | inkscape-chromium | inkscape-firefox | \
@@ -423,7 +409,7 @@ main() {
                 ;;
 
             any)
-                echo "Warning from 'ci-blender.sh': Nothing to do for 'any' blend!"
+                echo "Warning from 'ci-builder.sh': Nothing to do for 'any' blend!"
                 echo "Provided parameters:"
                 echo "command=${command}"
                 echo "subject=${subject}"
@@ -432,7 +418,34 @@ main() {
                 ;;
 
             *)
-                execute_smart show_error "Unknown blend '${subject}'"
+                # execute_smart show_error "Unknown blend '${subject}'"
+                die "Unknown blend '${_blend}'" -1 'ci-builder.sh'
+                ;;
+
+            esac
+            ;;
+
+        family)
+            case "${subject}" in
+
+            complete)
+
+                clear_log
+
+                for p in "${pivotal_blends[@]}"; do
+
+                    build_family "${command}" "${p}" "-firefox" "-chromium"
+                done
+                ;;
+
+            latest | resolute | 26.04 | blender | drawio | gimp | inkscape | freecad)
+
+                clear_log
+                build_family "${command}" "${subject}" $@
+                ;;
+
+            *)
+                execute_smart show_error "Unknown parent blend '${subject}'"
                 ;;
 
             esac
@@ -466,14 +479,16 @@ declare _ci_builder_log="scrap_ci-builder.log"
 
 declare _log_mark="\n[CI-BUILDER]"
 
+declare _regex_log_deploy="\bDeploying image\b|\bPushing builder image\b"
 declare _regex_log_digest="(?<=\[CI-BUILDER\] ).+"
+declare _regex_log_errors="\berror\b|\bwarning\b|\bexiting at line\b"
 declare _regex_log_stickers="Current version sticker of "
 declare _regex_log_timing="==> (EXECUTING @.*builder\.sh.*|FINISHED  @.*builder\.sh.*)"
-declare _regex_log_errors="\berror\b|\bwarning\b|\bexiting at line\b"
 
 declare _flag_skip_footer=""
 declare _option_nocache=""
 declare _option_logall=""
+declare _option_build_pull=""
 
 ### duplicate 'stdout' so we can close it when needed
 exec 3>&1
