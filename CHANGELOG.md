@@ -6,6 +6,10 @@
 
 ***
 
+### Release 27.01
+
+This is a maintenance release fixing the link to the `FreeCAD` website.
+
 ### Release 26.12.1
 
 This is a maintenance release bringing minor fixes in documentation.
