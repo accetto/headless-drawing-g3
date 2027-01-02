@@ -16,7 +16,10 @@
 .secret*
 .util*
 .vscode
-scrap*
 secret*
 TODO*
 *.log
+
+### developer
+scrap*
+set-*.rc

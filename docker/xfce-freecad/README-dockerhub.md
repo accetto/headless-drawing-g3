@@ -146,7 +146,7 @@ If you have a question or an idea and you don't want to open an issue, you can a
 
 [chromium]: https://www.chromium.org/Home
 [firefox]: https://www.mozilla.org
-[freecad]: https://www.freecadweb.org/
+[freecad]: https://www.freecad.org/
 [glmark2]: https://github.com/glmark2/glmark2
 [jq]: https://stedolan.github.io/jq/
 [mesa3d]: https://mesa3d.org/
